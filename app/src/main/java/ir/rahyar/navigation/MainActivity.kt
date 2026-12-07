@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
@@ -50,12 +52,16 @@ class MainActivity : AppCompatActivity() {
     private fun sendCurrentLocation() {
         if (!hasLocationPermission()) return
         try {
-            LocationServices.getFusedLocationProviderClient(this).lastLocation.addOnSuccessListener { loc ->
-                if (loc != null) {
-                    val payload = JSONObject().put("lat", loc.latitude).put("lng", loc.longitude)
-                    web.evaluateJavascript("window.rahyarSetLocation(" + JSONObject.quote(payload.toString()) + ")", null)
+            LocationServices.getFusedLocationProviderClient(this)
+                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+                .addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        val payload = JSONObject().put("lat", loc.latitude).put("lng", loc.longitude)
+                        web.evaluateJavascript("window.rahyarSetLocation(" + JSONObject.quote(payload.toString()) + ")", null)
+                    } else {
+                        web.evaluateJavascript("window.rahyarLocationError && window.rahyarLocationError()", null)
+                    }
                 }
-            }
         } catch (_: SecurityException) { }
     }
 
