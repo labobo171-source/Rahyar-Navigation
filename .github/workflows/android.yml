@@ -38,6 +38,18 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Print APK signing SHA-1 for Neshan license
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -E 'Signer #1 certificate SHA-1 digest|Signer #1 certificate DN'
+          echo "Debug keystore: $HOME/.android/debug.keystore"
+
+      - name: Upload debug signing keystore (temporary setup artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rahyar-debug-signing-keystore
+          path: ~/.android/debug.keystore
+          if-no-files-found: error
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
