@@ -72,6 +72,7 @@ function setLocation(lat,lng){
  map.setView([lat,lng],16);document.getElementById('place').textContent='موقعیت فعلی شناسایی شد';status('موقعیت شما دریافت شد؛ مقصد را وارد کنید');
 }
 window.rahyarSetLocation=raw=>{try{const p=JSON.parse(raw);setLocation(p.lat,p.lng)}catch(e){}};
+window.rahyarLocationError=()=>status('موقعیت دریافت نشد؛ GPS گوشی را روشن کنید و دوباره تلاش کنید');
 document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')searchPlace()});
 document.getElementById('destination').addEventListener('keydown',e=>{if(e.key==='Enter')buildRoute()});
 </script>
