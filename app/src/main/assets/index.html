@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>راهیار</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}html,body,#map{height:100%;width:100%;margin:0;font-family:Tahoma,sans-serif;background:#081524;overflow:hidden}
+#map{position:absolute;inset:0;z-index:1}.leaflet-tile{filter:brightness(.72) saturate(.78) hue-rotate(165deg) contrast(1.05)}
+.top{position:absolute;z-index:500;top:18px;left:14px;right:14px;display:flex;gap:8px;align-items:center}
+.search{flex:1;background:#0b1c2eef;border:1px solid #24415e;border-radius:17px;padding:13px 15px;color:#f5f9ff;box-shadow:0 8px 26px #0006;display:flex;gap:9px}
+.search input{background:transparent;border:0;outline:0;color:white;width:100%;font-size:14px}.search input::placeholder{color:#a7b8c9}
+.btn{border:1px solid #294965;background:#102840;color:#eaf5ff;border-radius:15px;width:48px;height:48px;font-size:20px;box-shadow:0 8px 20px #0005}
+.loc{position:absolute;z-index:500;left:16px;bottom:190px}.panel{position:absolute;z-index:500;bottom:0;left:0;right:0;background:linear-gradient(145deg,#102a43f5,#071727f7);border:1px solid #24435f;border-bottom:0;border-radius:24px 24px 0 0;padding:16px 18px 26px;color:#f5f9ff;box-shadow:0 -8px 32px #0006}
+.handle{width:42px;height:4px;border-radius:8px;background:#52718b;margin:0 auto 13px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:#a8bed2;font-size:12px}.eta{font-size:27px;font-weight:bold;color:#fff}.route{margin-top:12px;display:flex;gap:8px}.route input{min-width:0;flex:1;background:#071727;border:1px solid #294660;border-radius:12px;padding:12px;color:#fff;font-size:13px}.go{background:#087ed0;border:0;border-radius:12px;color:white;padding:0 18px;font-weight:bold}.status{font-size:12px;color:#9eb4c9;margin-top:12px;min-height:17px}.brand{font-weight:bold;color:#61baff;font-size:14px}.leaflet-control-attribution{font-size:8px!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top">
+ <div class="search"><span>⌕</span><input id="search" placeholder="جست‌وجوی مقصد یا آدرس در ایران" autocomplete="off"></div>
+ <button class="btn" onclick="searchPlace()" aria-label="جستجو">⌕</button>
+</div>
+<button class="btn loc" onclick="askLocation()" aria-label="موقعیت من">◎</button>
+<section class="panel">
+ <div class="handle"></div>
+ <div class="row"><div><div class="brand">راهیار</div><div class="muted" id="place">آماده مسیریابی در ایران</div></div><div style="text-align:left"><div class="eta" id="eta">--</div><div class="muted">زمان تخمینی سفر</div></div></div>
+ <div class="route"><input id="destination" placeholder="مقصد را وارد کنید"><button class="go" onclick="buildRoute()">مسیریابی</button></div>
+ <div class="status" id="status">برای شروع، مقصد را جست‌وجو کنید یا موقعیت خود را پیدا کنید</div>
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map',{zoomControl:false}).setView([32.4279,53.6880],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+let current=null,destination=null,routeLine=null,me=null;
+const status=t=>document.getElementById('status').textContent=t;
+async function searchPlace(){
+ const q=document.getElementById('search').value.trim();if(!q)return;
+ status('در حال جست‌وجوی مکان…');
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ir&q='+encodeURIComponent(q));
+ const a=await r.json();if(!a.length){status('مکانی پیدا نشد؛ نام دقیق‌تری وارد کنید');return}
+ destination={lat:+a[0].lat,lng:+a[0].lon,name:a[0].display_name};map.setView([destination.lat,destination.lng],15);
+ document.getElementById('destination').value=q;L.marker([destination.lat,destination.lng]).addTo(map).bindPopup(destination.name).openPopup();status('مقصد پیدا شد؛ برای محاسبه مسیر دکمه مسیریابی را بزنید');
+ }catch(e){status('خطا در جست‌وجو؛ اتصال اینترنت را بررسی کنید')}
+}
+async function buildRoute(){
+ const q=document.getElementById('destination').value.trim();
+ if(!destination && q){document.getElementById('search').value=q;await searchPlace()}
+ if(!destination){status('ابتدا مقصد را جست‌وجو کنید');return}
+ if(!current){status('ابتدا موقعیت فعلی را با دکمه مکان‌یاب مشخص کنید');return}
+ status('در حال محاسبه مسیر…');
+ try{
+  const url='https://router.project-osrm.org/route/v1/driving/'+current.lng+','+current.lat+';'+destination.lng+','+destination.lat+'?overview=full&geometries=geojson&steps=true';
+  const data=await (await fetch(url)).json();if(data.code!=='Ok'||!data.routes?.length){status('برای این مسیر نتیجه‌ای دریافت نشد');return}
+  const rt=data.routes[0],coords=rt.geometry.coordinates.map(p=>[p[1],p[0]]);
+  if(routeLine)map.removeLayer(routeLine);routeLine=L.polyline(coords,{color:'#20a8ff',weight:7,opacity:.95}).addTo(map);
+  map.fitBounds(routeLine.getBounds(),{padding:[45,190]});
+  document.getElementById('eta').textContent=Math.max(1,Math.round(rt.duration/60))+' دقیقه';
+  document.getElementById('place').textContent=(rt.distance/1000).toFixed(1)+' کیلومتر تا مقصد';
+  status('مسیر محاسبه شد. زمان و مسیر بر اساس سرویس مسیریابی آنلاین است.');
+ }catch(e){status('سرویس مسیریابی در دسترس نیست؛ بعداً دوباره تلاش کنید')}
+}
+function askLocation(){
+ status('در حال دریافت موقعیت…');
+ if(window.AndroidBridge){window.AndroidBridge.requestLocation();return}
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>setLocation(p.coords.latitude,p.coords.longitude),()=>status('دسترسی به موقعیت داده نشد'),{enableHighAccuracy:true,timeout:12000});
+}
+function setLocation(lat,lng){
+ current={lat,lng};if(me)map.removeLayer(me);
+ me=L.circleMarker([lat,lng],{radius:9,color:'#fff',weight:3,fillColor:'#08a8ff',fillOpacity:1}).addTo(map).bindPopup('موقعیت فعلی شما');
+ map.setView([lat,lng],16);document.getElementById('place').textContent='موقعیت فعلی شناسایی شد';status('موقعیت شما دریافت شد؛ مقصد را وارد کنید');
+}
+window.rahyarSetLocation=raw=>{try{const p=JSON.parse(raw);setLocation(p.lat,p.lng)}catch(e){}};
+document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')searchPlace()});
+document.getElementById('destination').addEventListener('keydown',e=>{if(e.key==='Enter')buildRoute()});
+</script>
+</body></html>
