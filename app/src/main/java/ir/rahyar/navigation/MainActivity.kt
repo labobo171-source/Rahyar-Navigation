@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -32,7 +33,7 @@ class MainActivity : AppCompatActivity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.geolocationEnabled = true
-        web.webChromeClient = object : WebChromeClient() {
+        web.addJavascriptInterface(object {\n            @JavascriptInterface fun requestLocation() { runOnUiThread { askLocation() } }\n        }, "AndroidBridge")\n        web.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) {
                 callback?.invoke(origin, hasLocationPermission(), false)
             }
