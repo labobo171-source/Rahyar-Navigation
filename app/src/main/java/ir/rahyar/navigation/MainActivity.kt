@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
         web.setBackgroundColor(android.graphics.Color.rgb(8, 21, 36))
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.settings.geolocationEnabled = true
+        web.settings.setGeolocationEnabled(true)
         web.addJavascriptInterface(object {
             @JavascriptInterface
             fun requestLocation() {
